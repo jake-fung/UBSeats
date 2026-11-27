@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/render';
 import { setNow, WED_10AM } from '@/test/clock';
 import { TimeSlot } from '@/utils/hoursUtils';
@@ -45,6 +45,41 @@ describe('RoomTimetable', () => {
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('11am–11:15am · Unavailable');
     expect(tooltip).toHaveTextContent('CPSC 110');
+  });
+
+  it('shares one tooltip across the strip instead of mounting one per block', () => {
+    const { container } = renderWithProviders(<RoomTimetable slots={SLOTS} date={FRIDAY} />);
+    // A Radix trigger stamps data-state on its element; one tooltip per block meant 96 of them
+    // per room, thousands in a building like BUCH, all mounted when the panel opens.
+    expect(container.querySelectorAll('[data-timetable-block][data-state]')).toHaveLength(0);
+  });
+
+  it('moves the tooltip to the next block the pointer hovers', async () => {
+    const { container, user } = renderWithProviders(<RoomTimetable slots={SLOTS} date={FRIDAY} />);
+    await user.hover(block(container, 36));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('9am–9:15am · Available');
+    await user.hover(block(container, 44));
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('CPSC 110'));
+  });
+
+  describe('on a portrait (mobile) screen', () => {
+    const { innerWidth } = window;
+    beforeEach(() => {
+      Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+      return () => Object.defineProperty(window, 'innerWidth', { value: innerWidth, configurable: true });
+    });
+
+    it('toggles the tooltip by tapping a block, not by hovering it', async () => {
+      const { container, user } = renderWithProviders(<RoomTimetable slots={SLOTS} date={FRIDAY} />);
+      await user.hover(block(container, 36));
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      await user.click(block(container, 44));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('11am–11:15am · Unavailable');
+
+      await user.click(block(container, 44));
+      await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    });
   });
 
   it('says closed all day for another day with no open time', () => {

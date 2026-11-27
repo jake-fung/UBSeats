@@ -13,7 +13,7 @@ export interface BottomSheetProps {
 
 export const BottomSheet = ({ building, isOpen, onClose }: BottomSheetProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { heightClass, style, isDragging, scrollLocked, dragHandleProps, bodyDragProps } = useSheetDrag({
+  const { heightClass, sheetRef, isDragging, scrollLocked, dragHandleProps, bodyDragProps } = useSheetDrag({
     isOpen,
     onClose,
     scrollRef,
@@ -21,13 +21,13 @@ export const BottomSheet = ({ building, isOpen, onClose }: BottomSheetProps) => 
 
   return (
     <section
+      ref={sheetRef}
       className={cn(
         'fixed bottom-0 left-0 z-20 w-full rounded-t-3xl bg-white/80 shadow-2xl shadow-gray-600 backdrop-blur-xs',
         isDragging ? 'transition-none' : 'transition-[transform,height] duration-300 ease-out',
         isOpen ? 'translate-y-0' : 'translate-y-full',
         heightClass,
       )}
-      style={isOpen ? style : undefined}
     >
       <DragHandle
         className={cn('absolute right-1/2 translate-x-1/2', isOpen ? '-translate-y-6' : 'translate-y-0')}
