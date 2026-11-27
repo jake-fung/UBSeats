@@ -4,9 +4,9 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import {
   accuracyRadiusPx,
-  clearMarkers,
   createBuildingMarkerElement,
   createUserLocationMarkerElement,
+  updateBuildingMarkerElement,
 } from '@/utils/mapMarkerUtils';
 import { getScreenHeight, getScreenWidth } from '@/utils/screenSizeUtils';
 import type { UserPosition } from '@/hooks/useUserLocation';
@@ -33,6 +33,12 @@ interface SpotMapProps {
   onUserOutOfBounds: () => void;
 }
 
+/** A live building marker and the version of the building it currently stands for. */
+interface MarkerEntry {
+  marker: mapboxgl.Marker;
+  building: Building;
+}
+
 const SpotMap: React.FC<SpotMapProps> = ({
   buildings,
   onBuildingSelect,
@@ -46,7 +52,8 @@ const SpotMap: React.FC<SpotMapProps> = ({
 }) => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
-  const markers = useRef<mapboxgl.Marker[]>([]);
+  const markers = useRef(new Map<string, MarkerEntry>()); // by building uuid
+  const onBuildingSelectRef = useRef(onBuildingSelect);
   const userMarker = useRef<mapboxgl.Marker | null>(null);
   const userRing = useRef<HTMLDivElement | null>(null);
   // True until the first fix after the toggle turns on; that fix alone moves the camera.
@@ -64,8 +71,10 @@ const SpotMap: React.FC<SpotMapProps> = ({
 
     map.current.on('load', () => setMapLoaded(true));
 
+    const liveMarkers = markers.current;
     return () => {
-      markers.current = clearMarkers(markers.current);
+      liveMarkers.forEach(({ marker }) => marker.remove());
+      liveMarkers.clear();
       map.current?.remove();
     };
   }, [setMapLoaded]);
@@ -80,25 +89,52 @@ const SpotMap: React.FC<SpotMapProps> = ({
   }, [validBuildings]);
 
   useEffect(() => {
-    if (!mapLoaded || !map.current) return;
+    onBuildingSelectRef.current = onBuildingSelect;
+  }, [onBuildingSelect]);
 
-    markers.current = clearMarkers(markers.current);
+  // Reconcile markers with the list instead of rebuilding them: this used to tear down and
+  // recreate every marker's DOM on any parent render (a new select handler each time, GPS
+  // fixes, polls, typing). Now only buildings that join or leave the list touch the map.
+  useEffect(() => {
+    const mapInstance = map.current;
+    if (!mapLoaded || !mapInstance) return;
+    const live = markers.current;
 
-    validBuildings.forEach((building) => {
-      const isSelected = selectedBuilding?.uuid === building.uuid;
-      const el = createBuildingMarkerElement(building, isSelected);
-
-      const marker = new mapboxgl.Marker(el).setLngLat([building.lng, building.lat]).addTo(map.current!);
-
-      marker.getElement().addEventListener('click', () => onBuildingSelect(building));
-
-      markers.current.push(marker);
+    const listed = new Set(validBuildings.map((b) => b.uuid));
+    live.forEach(({ marker }, uuid) => {
+      if (listed.has(uuid)) return;
+      marker.remove();
+      live.delete(uuid);
     });
 
-    return () => {
-      markers.current = clearMarkers(markers.current);
-    };
-  }, [validBuildings, selectedBuilding, mapLoaded, onBuildingSelect]);
+    validBuildings.forEach((building) => {
+      const existing = live.get(building.uuid);
+      if (existing) {
+        if (existing.building === building) return;
+        existing.building = building; // a filter can narrow its rooms, so refresh the count
+        existing.marker.setLngLat([building.lng, building.lat]);
+        updateBuildingMarkerElement(existing.marker.getElement(), building);
+        return;
+      }
+      const el = createBuildingMarkerElement(building);
+      const entry: MarkerEntry = {
+        building,
+        marker: new mapboxgl.Marker(el).setLngLat([building.lng, building.lat]).addTo(mapInstance),
+      };
+      // Read through the entry and the ref so a click selects the current version of the
+      // building with the current handler, without re-binding listeners.
+      el.addEventListener('click', () => onBuildingSelectRef.current(entry.building));
+      live.set(building.uuid, entry);
+    });
+  }, [validBuildings, mapLoaded]);
+
+  // Selection is a class toggle on the existing elements (re-run on list changes so a
+  // newly added marker for the selected building picks it up).
+  useEffect(() => {
+    markers.current.forEach(({ marker }, uuid) =>
+      marker.getElement().classList.toggle('is-selected', uuid === selectedBuilding?.uuid),
+    );
+  }, [selectedBuilding, validBuildings, mapLoaded]);
 
   useEffect(() => {
     if (!mapLoaded || !map.current) return;
