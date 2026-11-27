@@ -31,6 +31,9 @@ const mapbox = vi.hoisted(() => {
     }
   }
   class FakeMap {
+    constructor(opts: unknown) {
+      mapOptions.push(opts);
+    }
     on() {}
     off() {}
     remove() {}
@@ -65,7 +68,8 @@ const mapbox = vi.hoisted(() => {
     }
   }
   const created: FakeMarker[] = [];
-  return { created, module: { Map: FakeMap, Marker: FakeMarker, LngLatBounds, accessToken: '' } };
+  const mapOptions: unknown[] = [];
+  return { created, mapOptions, module: { Map: FakeMap, Marker: FakeMarker, LngLatBounds, accessToken: '' } };
 });
 vi.mock('mapbox-gl', () => ({ default: mapbox.module }));
 
@@ -136,5 +140,16 @@ describe('SpotMap markers', () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(latest).toHaveBeenCalledWith(narrowed);
+  });
+});
+
+describe('SpotMap basemap', () => {
+  it('skips the 3D landmarks and trees, which cost the most per frame, but keeps 3D buildings', () => {
+    mapbox.mapOptions.length = 0;
+    render(<SpotMap {...props([ALPHA])} />);
+
+    const { config } = mapbox.mapOptions[0] as { config: Record<string, Record<string, unknown>> };
+    expect(config.basemap).toMatchObject({ show3dLandmarks: false, show3dTrees: false });
+    expect(config.basemap.show3dBuildings).not.toBe(false);
   });
 });

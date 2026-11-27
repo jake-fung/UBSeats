@@ -65,6 +65,10 @@ const SpotMap: React.FC<SpotMapProps> = ({
     map.current = new mapboxgl.Map({
       container: mapContainer.current!,
       style: import.meta.env.VITE_MAPBOX_STYLE_URL,
+      // The style imports Mapbox Standard as `basemap`. Its 3D landmarks and trees are the
+      // heaviest per-frame GPU cost and made zoom/pan stutter; 3D buildings stay for the
+      // pitched building-detail view.
+      config: { basemap: { show3dLandmarks: false, show3dTrees: false } },
       // Bottom-left belongs to the control row; the wordmark joins the attribution on the right.
       logoPosition: 'bottom-right',
     });

@@ -46,7 +46,7 @@ const Header = ({
     <>
       <header
         className={cn(
-          'fixed top-5 left-[5vw] z-10 h-16.5 w-[90vw] rounded-full bg-white px-4 py-2 shadow-soft backdrop-blur-md transition-all duration-300 md:px-8 md:py-3',
+          'fixed top-5 left-[5vw] z-10 h-16.5 w-[90vw] rounded-full bg-white px-4 py-2 shadow-soft transition-all duration-300 md:px-8 md:py-3',
           customWrapperCss,
         )}
       >
