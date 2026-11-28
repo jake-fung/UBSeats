@@ -4,6 +4,7 @@ import { Building } from '@/supabase/schema';
 import { cn } from '@/utils/cnUtils';
 import { getBuildingStatus, hasAnyHours, hoursForDate } from '@/utils/hoursUtils';
 import { HoursPill } from '@/components/details/HoursPill';
+import { Photo } from '@/components/details/Photo';
 import { RoomSection } from '@/components/details/RoomSection';
 import { SelectedDayHint } from '@/components/details/SelectedDayHint';
 import { useScrolled } from '@/hooks/useScrolled';
@@ -92,16 +93,7 @@ export const BuildingDetailContent = ({
         {building && hasAnyHours(building) && <HoursPill status={status} owner={building} />}
       </div>
 
-      {building?.image && (
-        <div className="relative mt-2 rounded-xl bg-gray-900">
-          <img
-            src={building.image}
-            alt={building.name}
-            className="h-full w-full rounded-xl object-cover"
-            loading="lazy"
-          />
-        </div>
-      )}
+      {building?.image && <Photo src={building.image} alt={building.name} className="mt-2 rounded-xl" />}
 
       <div className="my-4 flex flex-col gap-3">
         <RoomSection rooms={building?.rooms ?? []} venues={building?.venues ?? []} heading="Spaces" />
