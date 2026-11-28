@@ -58,4 +58,24 @@ describe('BottomSheet', () => {
     expect(sheet.style.height).toBe('');
     expect(sheet).toHaveClass('h-[97vh]');
   });
+
+  // Tailwind v4's translate-y-* utilities set the CSS `translate` property, not `transform`,
+  // so a transition list naming only `transform` makes the sheet pop open instead of sliding.
+  it('transitions the translate property its open/closed classes set', () => {
+    const { sheet } = renderOpenSheet();
+    expect(sheet).toHaveClass('translate-y-0');
+    expect(sheet.className).toMatch(/transition-\[[^\]]*\btranslate\b[^\]]*\]/);
+  });
+
+  it('pulls toward dismissal on the same translate property, so release animates back', async () => {
+    const { sheet, handle } = renderOpenSheet();
+    fireEvent.pointerDown(handle, { clientY: 300, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 400, pointerId: 1 });
+    await waitFor(() => expect(sheet.style.getPropertyValue('translate')).toBe('0px 100px'));
+    expect(sheet.style.transform).toBe('');
+
+    fireEvent.pointerUp(handle, { clientY: 400, pointerId: 1 });
+
+    expect(sheet.style.getPropertyValue('translate')).toBe('');
+  });
 });

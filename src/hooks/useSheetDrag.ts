@@ -68,7 +68,7 @@ export interface UseSheetDragResult {
  * sheet toward dismissal. `vh` is the viewport height in px. Kept pure (no DOM
  * read) so the snap geometry can be reasoned about and tested in isolation.
  */
-const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): { height?: string; transform?: string } => {
+const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): { height?: string; translate?: string } => {
   const base = (detent === 'full' ? FULL_VH : HALF_VH) * vh;
   if (dragOffset < 0) {
     return { height: `${Math.min(FULL_VH * vh, base - dragOffset)}px` }; // pulling up → grow toward full
@@ -76,7 +76,10 @@ const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): { hei
   if (detent === 'full') {
     return { height: `${Math.max(HALF_VH * vh, base - dragOffset)}px` }; // pulling down → shrink toward half
   }
-  return { transform: `translateY(${dragOffset}px)` }; // pulling down from half → follow finger toward dismissal
+  // Pulling down from half → follow finger toward dismissal. `translate`, not `transform`: it is
+  // the property the sheet's translate-y-* classes (Tailwind v4) set and transition, so the inline
+  // value overrides the class mid-drag and animates back to it on release.
+  return { translate: `0px ${dragOffset}px` };
 };
 
 /**
@@ -132,7 +135,7 @@ export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions
     const style = computeDragStyle(detent, offsetRef.current, window.innerHeight);
     // Set both so crossing from shrinking to sliding (or back) clears the one no longer in use.
     el.style.height = style.height ?? '';
-    el.style.transform = style.transform ?? '';
+    el.style.setProperty('translate', style.translate ?? '');
   };
 
   const cancelFrame = () => {
@@ -149,7 +152,7 @@ export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions
     const el = sheetRef.current;
     if (el) {
       el.style.height = '';
-      el.style.transform = '';
+      el.style.removeProperty('translate');
     }
   }, [isDragging]);
 

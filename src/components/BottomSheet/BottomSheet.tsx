@@ -24,7 +24,8 @@ export const BottomSheet = ({ building, isOpen, onClose }: BottomSheetProps) => 
       ref={sheetRef}
       className={cn(
         'fixed bottom-0 left-0 z-20 w-full rounded-t-3xl bg-white/80 shadow-2xl shadow-gray-600 backdrop-blur-xs',
-        isDragging ? 'transition-none' : 'transition-[transform,height] duration-300 ease-out',
+        // `translate`, not `transform`: Tailwind v4's translate-y-* utilities set the translate property.
+        isDragging ? 'transition-none' : 'transition-[translate,height] duration-300 ease-out',
         isOpen ? 'translate-y-0' : 'translate-y-full',
         heightClass,
       )}
