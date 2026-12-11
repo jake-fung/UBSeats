@@ -1,8 +1,8 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
@@ -46,8 +46,12 @@ export interface BodyDragProps {
 export interface UseSheetDragResult {
   /** Tailwind height class for the sheet's current resting detent. */
   heightClass: string;
-  /** Inline style to apply to the sheet while dragging (height or transform); undefined at rest. */
-  style: CSSProperties | undefined;
+  /**
+   * Attach to the sheet element. Mid-drag its height/transform is written straight to the DOM,
+   * once per frame, instead of through React state: a re-render per pointermove re-rendered the
+   * whole room list (and its timetables) under the finger.
+   */
+  sheetRef: RefObject<HTMLElement>;
   /** True mid-gesture, so the parent can disable its snap transition. */
   isDragging: boolean;
   /** True while the body must not scroll (the half detent), so the consumer can lock overflow. */
@@ -64,7 +68,7 @@ export interface UseSheetDragResult {
  * sheet toward dismissal. `vh` is the viewport height in px. Kept pure (no DOM
  * read) so the snap geometry can be reasoned about and tested in isolation.
  */
-const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): CSSProperties => {
+const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): { height?: string; translate?: string } => {
   const base = (detent === 'full' ? FULL_VH : HALF_VH) * vh;
   if (dragOffset < 0) {
     return { height: `${Math.min(FULL_VH * vh, base - dragOffset)}px` }; // pulling up → grow toward full
@@ -72,7 +76,10 @@ const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): CSSPr
   if (detent === 'full') {
     return { height: `${Math.max(HALF_VH * vh, base - dragOffset)}px` }; // pulling down → shrink toward half
   }
-  return { transform: `translateY(${dragOffset}px)` }; // pulling down from half → follow finger toward dismissal
+  // Pulling down from half → follow finger toward dismissal. `translate`, not `transform`: it is
+  // the property the sheet's translate-y-* classes (Tailwind v4) set and transition, so the inline
+  // value overrides the class mid-drag and animates back to it on release.
+  return { translate: `0px ${dragOffset}px` };
 };
 
 /**
@@ -83,8 +90,13 @@ const computeDragStyle = (detent: Detent, dragOffset: number, vh: number): CSSPr
  */
 export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions): UseSheetDragResult => {
   const [detent, setDetent] = useState<Detent>('half'); // resting open position
-  const [dragOffset, setDragOffset] = useState(0); // signed px during an active drag (negative = up)
   const [isDragging, setIsDragging] = useState(false);
+
+  // The live drag lives outside React: the latest signed offset (negative = up) and the
+  // pending frame that will paint it. Only the start and end of a gesture re-render.
+  const sheetRef = useRef<HTMLElement>(null);
+  const offsetRef = useRef(0);
+  const frameRef = useRef<number | null>(null);
 
   // Body-gesture bookkeeping (refs so they survive the re-renders onDragMove triggers).
   const startYRef = useRef(0);
@@ -116,8 +128,44 @@ export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions
     return () => el.removeEventListener('touchmove', onTouchMove);
   }, [scrollRef, detent]);
 
-  const onDragStart = () => setIsDragging(true);
-  const onDragMove = (offset: number) => setDragOffset(offset);
+  const paintDrag = () => {
+    frameRef.current = null;
+    const el = sheetRef.current;
+    if (!el) return;
+    const style = computeDragStyle(detent, offsetRef.current, window.innerHeight);
+    // Set both so crossing from shrinking to sliding (or back) clears the one no longer in use.
+    el.style.height = style.height ?? '';
+    el.style.setProperty('translate', style.translate ?? '');
+  };
+
+  const cancelFrame = () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+  };
+
+  // Hand the resting position back to the class + transition. A layout effect, so the inline
+  // style goes in the same commit that turns the transition back on: cleared any earlier and
+  // the sheet would jump to its detent instead of animating there.
+  useLayoutEffect(() => {
+    if (isDragging) return;
+    cancelFrame();
+    const el = sheetRef.current;
+    if (el) {
+      el.style.height = '';
+      el.style.removeProperty('translate');
+    }
+  }, [isDragging]);
+
+  useEffect(() => cancelFrame, []);
+
+  const onDragStart = () => {
+    offsetRef.current = 0;
+    setIsDragging(true);
+  };
+  const onDragMove = (offset: number) => {
+    offsetRef.current = offset;
+    frameRef.current ??= requestAnimationFrame(paintDrag); // coalesce moves into one paint per frame
+  };
 
   const onDragEnd = (offset: number) => {
     const vh = window.innerHeight;
@@ -128,8 +176,7 @@ export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions
     } else if (offset > vh * SNAP.collapse) {
       setDetent('half'); // pulled down from full → collapse one notch
     }
-    setDragOffset(0); // hand the resting position back to the class + transition
-    setIsDragging(false);
+    setIsDragging(false); // the layout effect above clears the inline drag style
   };
 
   // React's touch-class pointer listeners are passive, so we can't preventDefault native
@@ -188,7 +235,7 @@ export const useSheetDrag = ({ isOpen, onClose, scrollRef }: UseSheetDragOptions
 
   return {
     heightClass: isOpen && detent === 'full' ? 'h-[97vh]' : 'h-[50vh]',
-    style: isDragging ? computeDragStyle(detent, dragOffset, window.innerHeight) : undefined,
+    sheetRef,
     isDragging,
     scrollLocked: detent !== 'full',
     dragHandleProps: { onDragStart, onDragMove, onDragEnd },

@@ -1,6 +1,7 @@
 import { Venue } from '@/supabase/schema';
 import { getBuildingStatus, hasAnyHours, hoursForDate } from '@/utils/hoursUtils';
 import { HoursPill } from '@/components/details/HoursPill';
+import { Photo } from '@/components/details/Photo';
 import { RoomCard } from '@/components/details/RoomCard';
 import { RoomDetails } from '@/components/details/RoomDetails';
 import { BookOpen, ChevronDown } from 'lucide-react';
@@ -24,9 +25,7 @@ export const VenueCard = ({ venue }: VenueCardProps) => {
 
   if (venue.rooms.length === 0) return null;
 
-  const photo = venue.image && (
-    <img src={venue.image} alt={venue.name} className="w-full object-cover" loading="lazy" />
-  );
+  const photo = venue.image && <Photo src={venue.image} alt={venue.name} />;
 
   if (flat) {
     return (

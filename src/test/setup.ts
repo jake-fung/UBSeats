@@ -28,6 +28,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 

@@ -42,6 +42,16 @@
   --radius-sm: calc(var(--radius) - 4px);
 
   --shadow-soft: 0px 2px 15px rgba(0, 0, 0, 0.05);
+
+  --animate-wave-down: wave-down 0.6s ease-in-out infinite;
+  @keyframes wave-down {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
 }
 
 @layer base {

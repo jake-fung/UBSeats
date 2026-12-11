@@ -14,7 +14,7 @@ const SearchBar = ({ searchQuery, collapseNav, showSearch, onInputChange, onSubm
   return (
     <div
       className={cn(
-        'absolute top-12 left-[5vw] rounded-b-4xl bg-white px-4 py-2 shadow-soft backdrop-blur-md transition-all duration-300',
+        'absolute top-12 left-[5vw] rounded-b-4xl bg-white px-4 py-2 shadow-soft transition-all duration-300',
         collapseNav ? 'w-0' : 'w-[90vw]',
       )}
     >

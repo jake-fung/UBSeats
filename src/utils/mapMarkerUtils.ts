@@ -1,39 +1,43 @@
-import mapboxgl from 'mapbox-gl';
 import { Building } from '@/supabase/schema';
-import { cn } from '@/utils/cnUtils';
 
-export function createBuildingMarkerElement(building: Building, isSelected: boolean): HTMLDivElement {
+/**
+ * Builds a building marker's element. SpotMap keeps the element for the marker's lifetime
+ * and refreshes it through updateBuildingMarkerElement; selection is the `is-selected` class.
+ */
+export function createBuildingMarkerElement(building: Building): HTMLDivElement {
   const wrapper = document.createElement('div');
   // `marker-wrapper` / `is-selected` are hooks for the label visibility rules in index.css.
-  wrapper.className = cn('marker-wrapper flex flex-col items-center cursor-pointer z-5', isSelected && 'is-selected');
+  wrapper.className = 'marker-wrapper flex flex-col items-center cursor-pointer z-5';
   wrapper.dataset.testid = 'building-marker';
 
   const pill = document.createElement('div');
   pill.className =
     'relative text-black font-bold bg-white/90 py-0.5 px-2 rounded-md shadow-lg border-2 border-primary pr-6';
-  pill.textContent = building.code;
 
   const countBadge = document.createElement('div');
   countBadge.className =
     'absolute top-0 right-0 text-xs font-medium text-white bg-primary rounded-r-sm w-5 h-full flex items-center justify-center';
-  const venueRoomsCount = building.venues.reduce((n, v) => n + v.rooms.length, 0);
-  countBadge.textContent = (building.rooms.length + venueRoomsCount).toString();
+  countBadge.dataset.markerCount = '';
 
-  pill.appendChild(countBadge);
+  pill.append(document.createTextNode(''), countBadge); // the text node holds the code
   wrapper.appendChild(pill);
 
   const label = document.createElement('div');
   label.className =
     'marker-label absolute left-1/2 top-full -translate-x-1/2 mt-1 text-base font-medium text-white whitespace-nowrap pointer-events-none';
-  label.textContent = building.name;
   wrapper.appendChild(label);
 
+  updateBuildingMarkerElement(wrapper, building);
   return wrapper;
 }
 
-export function clearMarkers(markers: mapboxgl.Marker[]): mapboxgl.Marker[] {
-  markers.forEach((marker) => marker.remove());
-  return [];
+/** Refreshes a marker element in place, e.g. when a filter narrows the building's room count. */
+export function updateBuildingMarkerElement(wrapper: HTMLElement, building: Building): void {
+  const pill = wrapper.firstElementChild!;
+  pill.firstChild!.textContent = building.code;
+  const venueRoomsCount = building.venues.reduce((n, v) => n + v.rooms.length, 0);
+  pill.querySelector('[data-marker-count]')!.textContent = (building.rooms.length + venueRoomsCount).toString();
+  wrapper.querySelector('.marker-label')!.textContent = building.name;
 }
 
 const EARTH_CIRCUMFERENCE_M = 40075016.686;

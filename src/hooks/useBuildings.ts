@@ -64,33 +64,40 @@ export const useBuildings = (filters?: Filter, searchQuery?: string) => {
     queryFn: fetchBuildings,
   });
 
-  const filteredBuildings = useMemo(() => {
-    const result = filterBuildingsBySearch([...buildings], searchQuery);
+  // Depend on availability/favourites only under the filter that reads them: otherwise each
+  // poll or heart tap would hand the map a new (identical) list and churn its markers.
+  const category = filters?.category;
+  const availabilityFilter = category === 'now_available_rooms' ? availability : undefined;
+  const favouritesFilter = category === 'favourites' ? favourites : undefined;
 
-    if (!filters?.category) {
+  const filteredBuildings = useMemo(() => {
+    // Unfiltered, this is `buildings` itself, so the reference holds until the data changes.
+    const result = filterBuildingsBySearch(buildings, searchQuery);
+
+    if (!category) {
       return result;
     }
 
-    switch (filters.category) {
+    switch (category) {
       case 'open_buildings':
         return result.filter((building) => isBuildingOpenNow(building, building.venues));
       case 'now_available_rooms':
-        return filterBuildingsByRoom(result, (room) => availability?.get(room.uuid)?.isAvailableNow === true);
+        return filterBuildingsByRoom(result, (room) => availabilityFilter?.get(room.uuid)?.isAvailableNow === true);
       case 'favourites':
-        return filterBuildingsByRoom(result, (room) => favourites.has(room.uuid));
+        return filterBuildingsByRoom(result, (room) => favouritesFilter?.has(room.uuid) === true);
       case 'library':
       case 'cafe':
       case 'quiet':
       case 'bookable':
       case 'classroom':
       case 'workstation': {
-        const categoryQuery = filters.category.toLowerCase();
+        const categoryQuery = category.toLowerCase();
         return filterBuildingsByRoom(result, (room) => room.categoryIds?.includes(categoryQuery) === true);
       }
       default:
         return result;
     }
-  }, [buildings, filters, searchQuery, favourites, availability]);
+  }, [buildings, category, searchQuery, favouritesFilter, availabilityFilter]);
 
   return {
     buildings: filteredBuildings,
